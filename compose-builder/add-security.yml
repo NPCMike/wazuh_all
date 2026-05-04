@@ -1,0 +1,242 @@
+# /*******************************************************************************
+#  * Copyright 2024 Intel Corporation.
+#  * Copyright 2025 IOTech Ltd
+#  *
+#  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+#  * in compliance with the License. You may obtain a copy of the License at
+#  *
+#  * http://www.apache.org/licenses/LICENSE-2.0
+#  *
+#  * Unless required by applicable law or agreed to in writing, software distributed under the License
+#  * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
+#  * or implied. See the License for the specific language governing permissions and limitations under
+#  * the License.
+#  *
+#  *******************************************************************************/
+
+volumes:
+  edgex-init:
+  secret-store-config:
+  secret-store-file:
+  secret-store-logs:
+
+services:
+  security-bootstrapper:
+    image: ${CORE_EDGEX_REPOSITORY}/security-bootstrapper${ARCH}:${CORE_EDGEX_VERSION}
+    user: "root:root" # Must run as root
+    container_name: edgex-security-bootstrapper
+    hostname: edgex-security-bootstrapper
+    networks:
+      - edgex-network
+    read_only: true
+    restart: always
+    env_file:
+      - common-sec-stage-gate.env
+    environment:
+      EDGEX_USER: ${EDGEX_USER}
+      EDGEX_GROUP: ${EDGEX_GROUP}
+    volumes:
+      # use host timezone
+      - /etc/localtime:/etc/localtime:ro
+      - edgex-init:/edgex-init
+    security_opt:
+      - no-new-privileges:true
+
+  security-secretstore-setup:
+    image: ${CORE_EDGEX_REPOSITORY}/security-secretstore-setup${ARCH}:${CORE_EDGEX_VERSION}
+    user: "root:root" # must run as root
+    container_name: edgex-security-secretstore-setup
+    hostname: edgex-security-secretstore-setup
+    env_file:
+      - common-security.env
+      - common-sec-stage-gate.env
+    environment:
+      EDGEX_USER: ${EDGEX_USER}
+      EDGEX_GROUP: ${EDGEX_GROUP}
+      SERVICE_HOST: edgex-security-secretstore-setup
+      # Uncomment and modify the following "EDGEX_ADD_SECRETSTORE_TOKENS" to add the additional secret store tokens on the fly
+      # the secret store token is required if you have added registry acl roles from env "EDGEX_ADD_REGISTRY_ACL_ROLES"
+      # in registry service.
+      #EDGEX_ADD_SECRETSTORE_TOKENS: app-sample,app-rules-engine, app-push-to-core
+    read_only: true
+    restart: always
+    networks:
+      - edgex-network
+    tmpfs:
+      - /run
+      - /openbao
+    volumes:
+      # use host timezone
+      - /etc/localtime:/etc/localtime:ro
+      - edgex-init:/edgex-init:ro
+      - secret-store-config:/openbao/config
+      - /tmp/edgex/secrets:/tmp/edgex/secrets:z
+    depends_on:
+      - security-bootstrapper
+      - secret-store
+    security_opt:
+      - no-new-privileges:true
+
+  secret-store:
+    image: openbao/openbao:${BAO_VERSION}
+    user: "root:root" # Note that OpenBao is run under the 'openbao' user, but entry point scripts need to first run as root
+    container_name: edgex-secret-store
+    hostname: edgex-secret-store
+    networks:
+      - edgex-network
+    ports:
+      - "127.0.0.1:8200:8200"
+    deploy:
+      resources:
+        limits:
+          memory: "${TOTAL_SYSTEM_MEMORY}"
+    memswap_limit: "${TOTAL_SYSTEM_MEMORY}"
+    tmpfs:
+      - /openbao/config
+    entrypoint: [ "/edgex-init/secretstore_wait_install.sh" ]
+    env_file:
+      - common-sec-stage-gate.env
+    command: server
+    environment:
+      BAO_ADDR: http://edgex-secret-store:8200
+      BAO_CONFIG_DIR: /openbao/config
+      SKIP_SETCAP: "true"
+      BAO_LOCAL_CONFIG: |
+        listener "tcp" { 
+          address = "edgex-secret-store:8200" 
+          tls_disable = "1" 
+          cluster_address = "edgex-secret-store:8201" 
+        } 
+        backend "file" {
+          path = "/openbao/file"
+        }
+        default_lease_ttl = "168h" 
+        max_lease_ttl = "720h"
+        disable_mlock = true
+    volumes:
+      - edgex-init:/edgex-init:ro
+      - secret-store-file:/openbao/file
+      - secret-store-logs:/openbao/logs
+    depends_on:
+      - security-bootstrapper
+    restart: always
+
+  core-keeper:
+    command: "/core-keeper"
+    env_file:
+      - common-security.env
+      - common-sec-stage-gate.env
+    environment:
+      CLIENTS_SECURITY_PROXY_AUTH_HOST: security-proxy-auth
+    volumes:
+      - edgex-init:/edgex-init:ro
+      - /tmp/edgex/secrets/core-keeper:/tmp/edgex/secrets/core-keeper:ro,z
+    depends_on:
+      - security-bootstrapper
+      - security-secretstore-setup
+
+  support-notifications:
+    env_file:
+      - common-security.env
+      - common-sec-stage-gate.env
+    entrypoint: ["/edgex-init/ready_to_run_wait_install.sh"]
+    command: "/support-notifications --registry ${CP_FLAGS}"
+    volumes:
+      - edgex-init:/edgex-init:ro
+      - /tmp/edgex/secrets/support-notifications:/tmp/edgex/secrets/support-notifications:ro,z
+    depends_on:
+      - security-bootstrapper
+      - security-secretstore-setup
+
+  support-scheduler:
+    env_file:
+      - common-security.env
+      - common-sec-stage-gate.env
+    entrypoint: ["/edgex-init/ready_to_run_wait_install.sh"]
+    command: "/support-scheduler --registry ${CP_FLAGS}"
+    volumes:
+      - edgex-init:/edgex-init:ro
+      - /tmp/edgex/secrets/support-scheduler:/tmp/edgex/secrets/support-scheduler:ro,z
+    depends_on:
+      - security-bootstrapper
+      - security-secretstore-setup
+
+  core-metadata:
+    env_file:
+      - common-security.env
+      - common-sec-stage-gate.env
+    entrypoint: ["/edgex-init/ready_to_run_wait_install.sh"]
+    command: "/core-metadata --registry ${CP_FLAGS}"
+    volumes:
+      - edgex-init:/edgex-init:ro
+      - /tmp/edgex/secrets/core-metadata:/tmp/edgex/secrets/core-metadata:ro,z
+    depends_on:
+      - security-bootstrapper
+      - security-secretstore-setup
+
+  core-data:
+    env_file:
+      - common-security.env
+      - common-sec-stage-gate.env
+    entrypoint: ["/edgex-init/ready_to_run_wait_install.sh"]
+    command: "/core-data --registry ${CP_FLAGS}"
+    volumes:
+      - edgex-init:/edgex-init:ro
+      - /tmp/edgex/secrets/core-data:/tmp/edgex/secrets/core-data:ro,z
+    depends_on:
+      - security-bootstrapper
+      - security-secretstore-setup
+
+  core-command:
+    env_file:
+      - common-security.env
+      - common-sec-stage-gate.env
+    entrypoint: ["/edgex-init/ready_to_run_wait_install.sh"]
+    command: "/core-command --registry ${CP_FLAGS}"
+    volumes:
+      - edgex-init:/edgex-init:ro
+      - /tmp/edgex/secrets/core-command:/tmp/edgex/secrets/core-command:ro,z
+    depends_on:
+      - security-bootstrapper
+      - security-secretstore-setup
+
+  core-common-config-bootstrapper:
+    env_file:
+      - common-security.env
+      - common-sec-stage-gate.env
+    environment:
+      ALL_SERVICES_CLIENTS_SECURITY_PROXY_AUTH_HOST: security-proxy-auth
+    entrypoint: ["/edgex-init/ready_to_run_wait_install.sh"]
+    command: /entrypoint.sh /core-common-config-bootstrapper --registry ${CP_FLAGS}
+    volumes:
+      - edgex-init:/edgex-init:ro
+      - /tmp/edgex/secrets/core-common-config-bootstrapper:/tmp/edgex/secrets/core-common-config-bootstrapper:ro,z
+    depends_on:
+      - security-bootstrapper
+      - security-secretstore-setup
+
+  # this is to make sure the service is started after security-bootstrapper process is done
+  app-rules-engine:
+    entrypoint: ["/edgex-init/ready_to_run_wait_install.sh"]
+    command: "/app-service-configurable --registry ${CP_FLAGS}"
+    env_file:
+      - common-security.env
+      - common-sec-stage-gate.env
+    volumes:
+      - edgex-init:/edgex-init:ro
+      - /tmp/edgex/secrets/app-rules-engine:/tmp/edgex/secrets/app-rules-engine:ro,z
+    depends_on:
+      - security-bootstrapper
+
+  ui:
+    env_file:
+      - common-security.env
+      - common-sec-stage-gate.env
+    entrypoint: [ "/edgex-init/ready_to_run_wait_install.sh" ]
+    command: "./edgex-ui-server --configDir=res/docker"
+    volumes:
+      - edgex-init:/edgex-init:ro
+      - /tmp/edgex/secrets/ui:/tmp/edgex/secrets/ui:ro,z
+    depends_on:
+      - security-bootstrapper
+      - security-secretstore-setup

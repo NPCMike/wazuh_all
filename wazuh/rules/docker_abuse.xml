@@ -1,0 +1,60 @@
+<group name="lab,docker,privilege_escalation">
+
+  <!-- Admin runs docker via sudo (appears in auth.log, parent: rule 5402) -->
+  <rule id="100300" level="12">
+    <if_sid>5402</if_sid>
+    <match>docker</match>
+    <description>Docker command executed via sudo - ROOT-equivalent control plane access</description>
+    <mitre>
+      <id>T1611</id>
+    </mitre>
+    <group>docker_abuse,high_risk</group>
+  </rule>
+
+  <!--
+    docker exec via docker group (NO sudo).
+    Parent: 80700 (base auditd decoder, fires for any auditd event).
+    Condition: audit.key must be "docker_exec" (our auditd watch rule key).
+    This avoids depending on the audit-keys CDB list (which only contains
+    built-in Wazuh keys like audit-wazuh-c, not custom ones).
+  -->
+  <rule id="100301" level="14">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">docker_exec</field>
+    <description>docker command detected via auditd - docker group member executed docker binary (no sudo required)</description>
+    <mitre>
+      <id>T1611</id>
+      <id>T1059</id>
+    </mitre>
+    <group>docker_abuse,edgex_impact,high_risk</group>
+  </rule>
+
+  <!--
+    docker exec -u 0: EXECVE record has a2="-u" when -u flag is used.
+    Matches the grouped auditd event containing both SYSCALL (key) and EXECVE (args).
+  -->
+  <rule id="100303" level="15">
+    <if_sid>100301</if_sid>
+    <regex>a2="-u"|a2="--user"</regex>
+    <description>CRITICAL: docker exec -u 0 detected - attacker obtained root inside EdgeX container via docker group membership</description>
+    <mitre>
+      <id>T1611</id>
+      <id>T1078</id>
+    </mitre>
+    <group>docker_abuse,edgex_impact,high_risk,critical</group>
+  </rule>
+
+  <!-- docker stop/restart/destroy against edgex containers via auditd -->
+  <rule id="100302" level="14">
+    <if_sid>80700</if_sid>
+    <field name="audit.key">docker_exec</field>
+    <regex>docker stop|docker restart|docker rm|docker kill</regex>
+    <match>edgex-</match>
+    <description>docker stop/restart/destroy against EdgeX container - service disruption risk</description>
+    <mitre>
+      <id>T1489</id>
+    </mitre>
+    <group>docker_abuse,edgex_impact,high_risk</group>
+  </rule>
+
+</group>

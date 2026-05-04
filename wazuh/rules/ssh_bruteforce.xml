@@ -1,0 +1,38 @@
+<group name="lab,ssh,bruteforce">
+
+  <!-- Multiple failed SSH logins from same source IP (brute force attempt) -->
+  <rule id="100100" level="10" frequency="6" timeframe="120">
+    <if_matched_sid>5760</if_matched_sid>
+    <same_source_ip />
+    <description>SSH brute force: 6+ failed logins from $(srcip) in 120s</description>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+    <group>authentication_failures,pci_dss_10.2.4,pci_dss_10.2.5</group>
+  </rule>
+
+  <!-- Multiple failed SSH logins targeting the same username -->
+  <rule id="100101" level="10" frequency="6" timeframe="120">
+    <if_matched_sid>5760</if_matched_sid>
+    <same_source_ip />
+    <same_user />
+    <description>SSH brute force: 6+ failed logins for user $(dstuser) from $(srcip) in 120s</description>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+    <group>authentication_failures</group>
+  </rule>
+
+  <!-- Brute force targeting edgex account (docker group member = ROOT-equivalent) -->
+  <rule id="100102" level="12" frequency="4" timeframe="60">
+    <if_matched_sid>5760</if_matched_sid>
+    <match>edgex</match>
+    <same_source_ip />
+    <description>SSH brute force against edgex account from $(srcip) - target is docker group member</description>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+    <group>authentication_failures,high_risk</group>
+  </rule>
+
+</group>

@@ -1,0 +1,55 @@
+{
+  "run_id": "RUN-005-pid",
+  "start_time": "2026-04-30T16:48:14.959000+00:00",
+  "end_time": "2026-04-30T17:23:39.528000+00:00",
+  "attacker_ip": "192.168.68.130",
+  "target_user": "edgex",
+  "target_host": "edgex-host",
+  "max_severity": 15,
+  "steps": [
+    {
+      "step": 2,
+      "label": "Successful SSH login",
+      "mitre_ids": [
+        "T1078"
+      ],
+      "event": {
+        "event_id": "411c18e49984",
+        "timestamp": "2026-04-30T16:50:14.959000+00:00",
+        "action": "ssh_success",
+        "severity": 3,
+        "actor": "192.168.68.130"
+      }
+    },
+    {
+      "step": 1,
+      "label": "SSH brute force",
+      "mitre_ids": [
+        "T1110.001"
+      ],
+      "event": {
+        "event_id": "baf6017df1f8",
+        "timestamp": "2026-04-30T16:52:35.005000+00:00",
+        "action": "ssh_fail",
+        "severity": 5,
+        "actor": "192.168.68.129"
+      }
+    },
+    {
+      "step": 3,
+      "label": "SSH compromise (post-brute-force)",
+      "mitre_ids": [
+        "T1110.001",
+        "T1078"
+      ],
+      "event": {
+        "event_id": "79ecebdbc629",
+        "timestamp": "2026-04-30T16:58:35.085000+00:00",
+        "action": "ssh_compromise",
+        "severity": 15,
+        "actor": "192.168.68.130"
+      }
+    }
+  ],
+  "detection_gaps": []
+}

@@ -1,0 +1,65 @@
+# /*******************************************************************************
+#  * Copyright 2022 Intel Corporation.
+#  *
+#  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+#  * in compliance with the License. You may obtain a copy of the License at
+#  *
+#  * http://www.apache.org/licenses/LICENSE-2.0
+#  *
+#  * Unless required by applicable law or agreed to in writing, software distributed under the License
+#  * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
+#  * or implied. See the License for the specific language governing permissions and limitations under
+#  * the License.
+#  *
+#  *******************************************************************************/
+
+volumes:
+  nats-data:
+
+services:
+  nats:
+    image: nats:${NATS_VERSION}
+    command: [ "-js" ]
+    ports:
+      - "127.0.0.1:4222:4222"
+    container_name: edgex-nats-server
+    hostname: edgex-nats-server
+    read_only: true
+    restart: always
+    networks:
+      - edgex-network
+    security_opt:
+      - no-new-privileges:true
+    user: "root:root"
+    volumes:
+      - nats-data:/tmp/nats
+
+  core-common-config-bootstrapper:
+    environment:
+      ALL_SERVICES_MESSAGEBUS_TYPE: nats-jetstream
+      ALL_SERVICES_MESSAGEBUS_PROTOCOL: tcp
+      ALL_SERVICES_MESSAGEBUS_HOST: edgex-nats-server
+      ALL_SERVICES_MESSAGEBUS_PORT: "4222"
+      ALL_SERVICES_MESSAGEBUS_AUTHMODE: none
+
+  core-keeper:
+    environment:
+      MESSAGEBUS_HOST: edgex-nats-server
+      MESSAGEBUS_PORT: "4222"
+      MESSAGEBUS_TYPE: nats-jetstream
+
+  rules-engine:
+    environment:
+      CONNECTION__EDGEX__NATSMSGBUS__PORT: 4222
+      CONNECTION__EDGEX__NATSMSGBUS__PROTOCOL: tcp
+      CONNECTION__EDGEX__NATSMSGBUS__SERVER: edgex-nats-server
+      CONNECTION__EDGEX__NATSMSGBUS__TYPE: nats-jetstream
+      CONNECTION__EDGEX__NATSMSGBUS__OPTIONAL__CLIENTID: kuiper-rules-engine
+      EDGEX__DEFAULT__PORT: 4222
+      EDGEX__DEFAULT__PROTOCOL: tcp
+      EDGEX__DEFAULT__SERVER: edgex-nats-server
+      EDGEX__DEFAULT__TYPE: nats-jetstream
+      EDGEX__DEFAULT__TOPIC: edgex/rules-events
+      EDGEX__DEFAULT__OPTIONAL__CLIENTID: kuiper-rules-engine
+    depends_on:
+      - nats

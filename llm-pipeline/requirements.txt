@@ -1,0 +1,4 @@
+# stdlib only + these two are pre-installed
+requests>=2.28.0
+# paramiko>=3.0    # optional: install via apt python3-paramiko for SSH
+# pydantic>=2.0    # optional: install via apt python3-pydantic

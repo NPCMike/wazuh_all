@@ -1,0 +1,55 @@
+<group name="lab,ssh,compromise">
+
+  <!-- Successful SSH login after prior failures from same IP -->
+  <rule id="100200" level="14">
+    <if_matched_sid>100100</if_matched_sid>
+    <if_sid>5715</if_sid>
+    <same_source_ip />
+    <description>SSH compromise: successful login from $(srcip) after brute force</description>
+    <mitre>
+      <id>T1110.001</id>
+      <id>T1078</id>
+    </mitre>
+    <group>authentication_success,high_risk</group>
+  </rule>
+
+  <!-- Successful login after brute force on edgex account (docker group member) -->
+  <rule id="100201" level="15">
+    <if_matched_sid>100102</if_matched_sid>
+    <if_sid>5715</if_sid>
+    <same_source_ip />
+    <match>edgex</match>
+    <description>SSH compromise: edgex account logged in from $(srcip) after brute force - docker group member, ROOT-equivalent risk</description>
+    <mitre>
+      <id>T1110.001</id>
+      <id>T1078</id>
+    </mitre>
+    <group>authentication_success,high_risk,critical</group>
+  </rule>
+
+  <!-- New session opened for edgex user -->
+  <rule id="100202" level="10">
+    <if_sid>5501</if_sid>
+    <match>edgex</match>
+    <description>New session opened for edgex user - monitor for Docker group abuse</description>
+    <mitre>
+      <id>T1078</id>
+    </mitre>
+    <group>authentication_success</group>
+  </rule>
+
+  <!-- Full attack chain: SSH brute force compromise followed by Docker abuse -->
+  <!-- Placed here (after ssh rules) to ensure 100201 is already loaded -->
+  <rule id="100203" level="15">
+    <if_matched_sid>100201</if_matched_sid>
+    <match>docker</match>
+    <description>CRITICAL: Full attack chain - SSH compromise of edgex led to Docker control-plane access (SSH -> Docker -> ROOT)</description>
+    <mitre>
+      <id>T1110.001</id>
+      <id>T1078</id>
+      <id>T1611</id>
+    </mitre>
+    <group>attack_chain,critical</group>
+  </rule>
+
+</group>

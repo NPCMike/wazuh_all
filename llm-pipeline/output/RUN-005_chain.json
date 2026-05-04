@@ -1,0 +1,26 @@
+{
+  "run_id": "RUN-005",
+  "start_time": "2026-04-30T21:06:28.263000+00:00",
+  "end_time": "2026-04-30T21:13:52.866000+00:00",
+  "attacker_ip": null,
+  "target_user": null,
+  "target_host": "edgex-host",
+  "max_severity": 14,
+  "steps": [
+    {
+      "step": 2,
+      "label": "Successful SSH login",
+      "mitre_ids": [
+        "T1078"
+      ],
+      "event": {
+        "event_id": "8ab05d84b786",
+        "timestamp": "2026-04-30T21:08:28.263000+00:00",
+        "action": "ssh_success",
+        "severity": 3,
+        "actor": "192.168.68.132"
+      }
+    }
+  ],
+  "detection_gaps": []
+}

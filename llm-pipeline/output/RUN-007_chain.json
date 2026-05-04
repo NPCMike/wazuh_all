@@ -1,0 +1,11 @@
+{
+  "run_id": "RUN-007",
+  "start_time": "2026-04-30T17:28:09.661000+00:00",
+  "end_time": "2026-04-30T17:34:03.730000+00:00",
+  "attacker_ip": null,
+  "target_user": null,
+  "target_host": "edgex-host",
+  "max_severity": 12,
+  "steps": [],
+  "detection_gaps": []
+}

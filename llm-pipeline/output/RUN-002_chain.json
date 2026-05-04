@@ -1,0 +1,72 @@
+{
+  "run_id": "RUN-002",
+  "start_time": "2026-04-30T16:50:33.899000+00:00",
+  "end_time": "2026-04-30T16:54:36.500000+00:00",
+  "attacker_ip": "192.168.68.130",
+  "target_user": null,
+  "target_host": "edgex-host",
+  "max_severity": 15,
+  "steps": [
+    {
+      "step": 1,
+      "label": "SSH brute force",
+      "mitre_ids": [
+        "T1110.001"
+      ],
+      "event": {
+        "event_id": "dbe23354b601",
+        "timestamp": "2026-04-30T16:52:33.899000+00:00",
+        "action": "ssh_fail",
+        "severity": 5,
+        "actor": "192.168.68.130"
+      }
+    },
+    {
+      "step": 2,
+      "label": "Successful SSH login",
+      "mitre_ids": [
+        "T1078"
+      ],
+      "event": {
+        "event_id": "bf0960c93a19",
+        "timestamp": "2026-04-30T16:52:35.100000+00:00",
+        "action": "ssh_success",
+        "severity": 3,
+        "actor": "192.168.68.130"
+      }
+    },
+    {
+      "step": 5,
+      "label": "Docker exec as root (T1611)",
+      "mitre_ids": [
+        "T1611",
+        "T1078"
+      ],
+      "event": {
+        "event_id": "b2d2faa45e01",
+        "timestamp": "2026-04-30T16:52:36+00:00",
+        "action": "docker_exec_root",
+        "severity": 14,
+        "actor": "192.168.68.130"
+      }
+    },
+    {
+      "step": 4,
+      "label": "Docker exec (docker group abuse)",
+      "mitre_ids": [
+        "T1611",
+        "T1059"
+      ],
+      "event": {
+        "event_id": "81ffda2b5ee0",
+        "timestamp": "2026-04-30T16:52:36.500000+00:00",
+        "action": "docker_exec",
+        "severity": 15,
+        "actor": "192.168.68.130"
+      }
+    }
+  ],
+  "detection_gaps": [
+    "Rule 100201 did not fire \u2014 likely a parallel brute-force race condition (successful login logged before failure threshold). Re-run with hydra -t 1 to verify serial detection path."
+  ]
+}
